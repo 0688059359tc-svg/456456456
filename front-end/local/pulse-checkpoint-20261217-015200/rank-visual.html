@@ -1,0 +1,115 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../game.css">
+<style>
+  body{background:#271126}
+  #field{width:800px;height:420px;left:30px;top:80px}
+</style>
+<div class="field" id="field"></div>
+<div id="hall" class="scene-layer"></div>
+<div id="frame" class="scene-layer"></div>
+<div id="character" class="scene-layer"></div>
+<script type="module">
+  import {prepareRanks,rankSprite,playRankWins} from '../ranks.js';
+  import {createReels} from '../reels.js';
+  import {prepareScene} from '../scene.js';
+  import {showPaylines} from '../paylines.js';
+  const field=document.querySelector('#field');
+  const cells=Array.from({length:15},()=>{
+    const cell=document.createElement('span');cell.className='cell';field.append(cell);return cell;
+  });
+  function paint(cell,id){
+    cell.replaceChildren(rankSprite(id)??document.createTextNode(id==='wild'?'W ×4 · ✶':id));
+  }
+  const board=[
+    ['a','j','k'],['a','j','q'],['wild','j','10'],['a','q','10'],['a','k','q']
+  ];
+  const draw=grid=>grid.flat().forEach((id,i)=>paint(cells[i],id));
+  async function check(){
+    await prepareRanks();
+    draw(board);
+    await Promise.all([...field.querySelectorAll('img')].map(img=>img.decode()));
+    if(field.querySelectorAll('img').length!==14)throw Error('Static PNG coverage');
+    const reels=createReels(field,cells,draw,paint);
+    const landing=reels.reveal(board,{speed:1});
+    if(!field.querySelector('.reel-strip img'))throw Error('Missing reel PNG');
+    for(const animation of field.getAnimations({subtree:true})){
+      animation.pause();
+      const {delay,duration}=animation.effect.getTiming();
+      animation.currentTime=delay+duration-.01;
+    }
+    await new Promise(requestAnimationFrame);
+    const centers=nodes=>[...nodes].map(node=>{
+      const r=node.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width];
+    });
+    const targets=[...field.querySelectorAll(':scope>.cell .rank-sprite')];
+    const ending=centers(targets);
+    for(const animation of field.getAnimations({subtree:true}))animation.finish();
+    await landing;
+    const settled=centers(field.querySelectorAll('.rank-sprite'));
+    if(!targets.every(target=>target.isConnected))throw Error('Landing replaced a symbol node');
+    const alignment=Math.max(...ending.flatMap((entry,index)=>entry.map((value,axis)=>Math.abs(value-settled[index][axis]))));
+    if(alignment>.5)throw Error('Reel landing position change: '+alignment);
+    const lines=[[0,0,0,0,0],[0,0,0,0,1],[1,1,1,1,1]];
+    const wins=[{line:0,symbol:'a',count:5},{line:1,symbol:'a',count:4},{line:2,symbol:'j',count:3}];
+    const clearLines=showPaylines(field,lines,wins);
+    const paths=[...field.querySelectorAll('.payline-stroke')];
+    if(paths.length!==3||paths[2].getAttribute('points')!=='0.5,1.5 1.5,1.5 2.5,1.5')throw Error('Wrong payline positions');
+    const played=playRankWins(cells,lines,wins);
+    const videos=[...field.querySelectorAll('.rank-win-clip')];
+    if(videos.length!==7)throw Error('Duplicate or missing clip: '+videos.length);
+    const started=performance.now();
+    while(performance.now()-started<1200 && !videos.every(v=>v.parentElement?.classList.contains('rank-win-visible'))) {
+      await new Promise(requestAnimationFrame);
+    }
+    if(!videos.every(v=>v.parentElement?.classList.contains('rank-win-visible')))throw Error('Frames not displayed');
+    const video=videos[0], box=video.getBoundingClientRect(), sprite=video.parentElement.getBoundingClientRect();
+    if(Math.abs(box.width/sprite.width-1.75)>.01 || Math.abs((box.x+box.width/2)-(sprite.x+sprite.width/2))>1
+      || Math.abs((box.y+box.height/2)-(sprite.y+sprite.height/2))>1)throw Error('Overlay sizing or offset');
+    if(cells[6].querySelector('video')||cells[6].textContent!=='W ×4 · ✶')throw Error('Wild or Scatter replaced');
+    await played;
+    clearLines();
+    if(field.querySelector('.rank-win-clip')||field.querySelectorAll('img').length!==14)throw Error('Static PNG not restored');
+    const otherRanks=['10','k','q'];
+    draw(Array.from({length:5},()=>otherRanks));
+    const otherPlayback=playRankWins(cells,[[0,0,0],[1,1,1],[2,2,2]],
+      otherRanks.map((symbol,line)=>({line,symbol,count:3})));
+    const otherVideos=[...field.querySelectorAll('.rank-win-clip')];
+    if(otherVideos.length!==9)throw Error('Missing clips for 10, K or Q');
+    await otherPlayback;
+    if(field.querySelector('.rank-win-clip')||field.querySelectorAll('img').length!==15)throw Error('Second board not restored');
+    return {testedRanks:['A','J','10','K','Q'],staticPng:14,distinctWinClips:videos.length,ratio:box.width/sprite.width,alignment,restored:true,wildPreserved:true};
+  }
+  async function checkScene(){
+    const logo=new Image();logo.src='../assets/scene/vampires/game-logo.png';
+    await logo.decode();
+    const scene=await prepareScene();
+    await scene.start();
+    const frame=document.querySelector('#frame img');
+    if(!frame?.src.endsWith('/game-frame.png')||document.querySelector('#frame video'))throw Error('Wrong frame layer');
+    const wait=()=>new Promise(r=>setTimeout(r,35));
+    let idle;
+    for(let i=0;i<110&&!idle;i++){
+      await wait();idle=document.querySelector('#character video[loop]');
+    }
+    if(!idle)throw Error('Idle did not start');
+    let previous=idle.currentTime,maxRate=idle.playbackRate,wrapped=false;
+    for(let i=0;i<145&&!wrapped;i++){
+      await wait();
+      maxRate=Math.max(maxRate,idle.playbackRate);
+      if(idle.currentTime<previous-.5)wrapped=true;
+      previous=idle.currentTime;
+    }
+    if(!wrapped||maxRate<2||idle.paused)throw Error('Idle seam pacing did not run');
+    if(!scene.effects.expand(2))throw Error('Curtain art missing');
+    const effect=field.querySelector('.column-effect');
+    if(effect.style.left!=='40%'||Math.abs(effect.clientWidth/field.clientWidth-.2)>.005)throw Error('Curtain misaligned');
+    for(let i=0;i<70&&!effect.querySelector('.column-blood[loop]');i++)await wait();
+    if(!effect.querySelector('.column-blood[loop]'))throw Error('Blood idle did not start: '+JSON.stringify([...effect.querySelectorAll('video')].map(v=>[v.className,v.readyState,v.currentTime,v.duration,v.paused,v.error?.message])));
+    await scene.effects.finish();
+    if(effect.isConnected)throw Error('Curtain layer survived exit');
+    return {frame:[frame.naturalWidth,frame.naturalHeight],logo:[logo.naturalWidth,logo.naturalHeight],idleWrapped:wrapped,maxRate,curtainAndBlood:true};
+  }
+  window.rankCheck=check().then(async ranks=>({ranks,scene:await checkScene()}));
+</script>
+

@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../game.css">
+<style>
+  body{background:#271126}
+  #field{width:800px;height:420px;left:30px;top:80px}
+</style>
+<div class="field" id="field"></div>
+<script type="module">
+  import {prepareRanks,rankSprite,playRankWins} from '../ranks.js';
+  import {createReels} from '../reels.js';
+  const field=document.querySelector('#field');
+  const cells=Array.from({length:15},()=>{
+    const cell=document.createElement('span');cell.className='cell';field.append(cell);return cell;
+  });
+  function paint(cell,id){
+    cell.replaceChildren(rankSprite(id)??document.createTextNode(id==='wild'?'W ×4 · ✶':id));
+  }
+  const board=[
+    ['a','j','k'],['a','j','q'],['wild','j','10'],['a','q','10'],['a','k','q']
+  ];
+  const draw=grid=>grid.flat().forEach((id,i)=>paint(cells[i],id));
+  async function check(){
+    await prepareRanks();
+    draw(board);
+    await Promise.all([...field.querySelectorAll('img')].map(img=>img.decode()));
+    if(field.querySelectorAll('img').length!==14)throw Error('Static PNG coverage');
+    const reels=createReels(field,cells,draw,paint);
+    const landing=reels.reveal(board,{speed:1});
+    if(!field.querySelector('.reel-strip img'))throw Error('Missing reel PNG');
+    await landing;
+    const lines=[[0,0,0,0,0],[0,0,0,0,1],[1,1,1,1,1]];
+    const wins=[{line:0,symbol:'a',count:5},{line:1,symbol:'a',count:4},{line:2,symbol:'j',count:3}];
+    const played=playRankWins(cells,lines,wins);
+    const videos=[...field.querySelectorAll('video')];
+    if(videos.length!==7)throw Error('Duplicate or missing clip: '+videos.length);
+    const ended=videos.map(v=>new Promise(r=>v.addEventListener('ended',r,{once:true})));
+    const started=performance.now();
+    while(performance.now()-started<1200 && !videos.every(v=>v.parentElement?.classList.contains('rank-win-visible'))) {
+      await new Promise(requestAnimationFrame);
+    }
+    if(!videos.every(v=>v.parentElement?.classList.contains('rank-win-visible')))throw Error('Frames not displayed');
+    const video=videos[0], box=video.getBoundingClientRect(), sprite=video.parentElement.getBoundingClientRect();
+    if(Math.abs(box.width/sprite.width-1.75)>.01 || Math.abs((box.x+box.width/2)-(sprite.x+sprite.width/2))>1
+      || Math.abs((box.y+box.height/2)-(sprite.y+sprite.height/2))>1)throw Error('Overlay sizing or offset');
+    if(cells[6].querySelector('video')||cells[6].textContent!=='W ×4 · ✶')throw Error('Wild or Scatter replaced');
+    await played;
+    await Promise.race([Promise.all(ended),new Promise((_,reject)=>setTimeout(()=>reject(Error('A clip did not end')),200))]);
+    if(field.querySelector('video')||field.querySelectorAll('img').length!==14)throw Error('Static PNG not restored');
+    const otherRanks=['10','k','q'];
+    draw(Array.from({length:5},()=>otherRanks));
+    const otherPlayback=playRankWins(cells,[[0,0,0],[1,1,1],[2,2,2]],
+      otherRanks.map((symbol,line)=>({line,symbol,count:3})));
+    const otherVideos=[...field.querySelectorAll('video')];
+    if(otherVideos.length!==9)throw Error('Missing clips for 10, K or Q');
+    const finishOther=otherVideos.map(v=>new Promise(r=>v.addEventListener('ended',r,{once:true})));
+    await otherPlayback;
+    await Promise.race([Promise.all(finishOther),new Promise((_,reject)=>setTimeout(()=>reject(Error('A 10, K or Q clip did not end')),200))]);
+    if(field.querySelector('video')||field.querySelectorAll('img').length!==15)throw Error('Second board not restored');
+    return {testedRanks:['A','J','10','K','Q'],staticPng:14,distinctWinClips:videos.length,ratio:box.width/sprite.width,restored:true,wildPreserved:true};
+  }
+  window.rankCheck=check();
+</script>

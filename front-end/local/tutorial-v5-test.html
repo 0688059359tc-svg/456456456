@@ -1,0 +1,200 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="../assets/interface/interface.css">
+<link rel="stylesheet" href="../assets/typography/nocturne.css">
+<link rel="stylesheet" href="../game.css">
+<script type="module">
+  import {prepareTutorial} from '../tutorial-v5.js';
+  import {prepareScene} from '../scene.js';
+  import {renderBetTrail} from '../bet-trail.js';
+  const check=(value,message)=>{if(!value)throw Error(message)};
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function until(test,limit=7000){
+    for(let t=0;t<limit;t+=25){if(test())return;await wait(25);}
+    throw Error('Timed out waiting for tutorial phase');
+  }
+  async function inspectSeams(){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=48;
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    async function pixels(file,last){
+      const clip=document.createElement('video');clip.muted=true;
+      clip.src='../assets/tutorial-v5/'+file+'.webm';
+      await until(()=>clip.readyState>=2);
+      clip.style.cssText='position:fixed;width:48px;height:48px;top:0;left:0;opacity:.01;pointer-events:none';
+      document.body.append(clip);
+      const frames=await new Promise(resolve=>{
+        const samples=[];
+        let callback;
+        function finish(){clip.cancelVideoFrameCallback(callback);resolve(samples);}
+        function capture(_,metadata){
+          if(!last||clip.duration-metadata.mediaTime<.14){
+            context.clearRect(0,0,48,48);
+            context.drawImage(clip,0,0,48,48);
+            samples.push({time:metadata.mediaTime,data:context.getImageData(0,0,48,48).data});
+          }
+          if(!last&&samples.length>=5)finish();
+          else callback=clip.requestVideoFrameCallback(capture);
+        }
+        clip.addEventListener('ended',finish,{once:true});
+        callback=clip.requestVideoFrameCallback(capture);
+        void clip.play();
+      });
+      clip.pause();clip.remove();
+      clip.removeAttribute('src');clip.load();
+      return frames;
+    }
+    const logo='Night_with_Vampires_Logo_Blood_V5_Enhanced';
+    const pairs=[[logo+'_In_Alpha','Night_with_Vampires_Logo_Idle_V6'],
+      ...['01_Crimson_Bonus','02_Vampire_Corruption','03_Max_Win'].map(name=>['cards/'+name+'_In','cards/'+name+'_Idle'])];
+    const differences=[];
+    for(const [entrance,idle] of pairs){
+      const after=await pixels(idle,false);
+      const before=await pixels(entrance,true);
+      const next=after[0]?.data;
+      check(before.length&&next,'Could not capture decoded frames at '+idle);
+      differences.push(...before.slice(-2).map(({data:frame})=>{
+        let sum=0,count=0,alpha=0,nextAlpha=0;
+        for(let i=0;i<frame.length;i+=4){
+          alpha+=frame[i+3];nextAlpha+=next[i+3];
+          if(!frame[i+3]&&!next[i+3])continue;
+          for(let channel=0;channel<4;channel++)sum+=Math.abs(frame[i+channel]-next[i+channel]);
+          count+=4;
+        }
+        const difference=sum/(count*255);
+        check(difference<.04&&Math.abs(alpha/nextAlpha-1)<.03,'Source pose changed at '+idle);
+        return Number(difference.toFixed(4));
+      }));
+    }
+    return differences;
+  }
+  async function test(){
+    const text=await (await fetch('../index.html')).text();
+    const game=new DOMParser().parseFromString(text,'text/html');
+    document.body.append(game.querySelector('main'),game.querySelector('#tutorial'));
+    const stage=document.querySelector('.rf-stage'),dialog=document.querySelector('#tutorial');
+    const button=dialog.querySelector('[data-tutorial-continue]');
+    localStorage.setItem('night-vampiress-tutorial-v5','1');
+    const [scene,tutorial]=await Promise.all([prepareScene(),prepareTutorial({free:{normal:8,super:12},cap:6969600})]);
+    await scene.startBackground();
+    const originalPlay=HTMLMediaElement.prototype.play;
+    const originalDraw=CanvasRenderingContext2D.prototype.drawImage;
+    let skippedBlankFrames=0;
+    const idleUpdates=new Set();
+    HTMLMediaElement.prototype.play=async function(){
+      if(this.dataset.tutorialPhase==='Idle'&&dialog.contains(this))await wait(220);
+      return originalPlay.call(this);
+    };
+    CanvasRenderingContext2D.prototype.drawImage=function(source,...args){
+      if(source instanceof HTMLVideoElement&&source.dataset.tutorialPhase==='Idle'&&
+        dialog.contains(source)&&source.currentTime<.09){
+        skippedBlankFrames++;
+        this.clearRect(0,0,this.canvas.width,this.canvas.height);
+        return;
+      }
+      if(source instanceof HTMLVideoElement&&source.dataset.tutorialPhase==='Idle'&&this.canvas.hasAttribute('aria-hidden')){
+        idleUpdates.add(this.canvas);
+      }
+      return originalDraw.call(this,source,...args);
+    };
+    const run=tutorial.open();
+    await until(()=>dialog.open);
+    check(button.hidden,'Continue was exposed before the clips play');
+    check(!document.querySelector('#hall video').paused,'Background is not moving');
+    check(getComputedStyle(stage.querySelector('.castle')).visibility==='hidden','Game appeared before tutorial');
+    await until(()=>Number(dialog.querySelector('.tutorial-copy').style.opacity)===1);
+    check(button.hidden,'Description did not appear during the card entrance');
+    await until(()=>!button.hidden);
+    check(dialog.querySelectorAll('video[loop]').length===4,'Idle phases missing');
+    const hosts=[dialog.querySelector('.tutorial-logo'),...dialog.querySelectorAll('.tutorial-card-media')];
+    const surfaces=hosts.map(host=>host.querySelector('canvas'));
+    check(surfaces.every(Boolean),'A tutorial item lacked a persistent drawing surface');
+    const sample=document.createElement('canvas');sample.width=sample.height=24;
+    const sampleContext=sample.getContext('2d',{willReadFrequently:true});
+    const stop=performance.now()+470;
+    while(performance.now()<stop){
+      for(const [index,surface] of surfaces.entries()){
+        check(hosts[index].querySelector('canvas')===surface,'Drawing surface was replaced at handoff');
+        sampleContext.clearRect(0,0,24,24);
+        sampleContext.drawImage(surface,0,0,24,24);
+        const pixels=sampleContext.getImageData(0,0,24,24).data;
+        check(pixels.some((channel,index)=>index%4===3&&channel>200),'Tutorial item went transparent at handoff');
+      }
+      await new Promise(requestAnimationFrame);
+    }
+    check(skippedBlankFrames>0,'The transparent video frame injection was never exercised');
+    check(surfaces.every(surface=>idleUpdates.has(surface)),'An idle clip never reached its existing drawing surface');
+    HTMLMediaElement.prototype.play=originalPlay;
+    CanvasRenderingContext2D.prototype.drawImage=originalDraw;
+    check(dialog.textContent.includes('69,696×'),'Incorrect pay cap copy');
+    const cards=[...dialog.querySelectorAll('.tutorial-card')];
+    check(getComputedStyle(cards[2].querySelector('.tutorial-copy')).translate.startsWith('0px -'),'Max Win copy was not raised');
+    check(cards[1].getBoundingClientRect().top>cards[0].getBoundingClientRect().top,'Incorrect rows');
+    check(button.getBoundingClientRect().top>cards[1].getBoundingClientRect().bottom,'No room for Continue');
+    await document.fonts.ready;
+    for(const card of cards){
+      const copy=card.querySelector('.tutorial-copy');
+      check(copy.scrollHeight<=copy.clientHeight+1,'Description overflowed card '+card.getAttribute('aria-label')+': '+copy.scrollHeight+'/'+copy.clientHeight);
+    }
+    check(document.fonts.check('16px "Vampiress Nocturne Display"'),'Display font missing');
+    const film=surfaces[1];
+    const pixels=document.createElement('canvas');pixels.width=film.width;pixels.height=film.height;
+    const ctx=pixels.getContext('2d',{willReadFrequently:true});ctx.drawImage(film,0,0);
+    const alpha=ctx.getImageData(0,0,pixels.width,pixels.height).data;
+    const rect=film.getBoundingClientRect(),card=cards[0].getBoundingClientRect();
+    function point(solid){
+      for(let y=card.top+1;y<card.bottom;y+=4)for(let x=card.left+1;x<card.right;x+=4){
+        const ix=Math.floor((x-rect.left)/rect.width*pixels.width),iy=Math.floor((y-rect.top)/rect.height*pixels.height);
+        const a=alpha[(iy*pixels.width+ix)*4+3];
+        if(solid?a>220:a===0)return {clientX:x,clientY:y};
+      }
+      throw Error('Could not sample hitbox');
+    }
+    const transparent=point(false),opaque=point(true);
+    const send=(type,coords)=>dialog.dispatchEvent(new PointerEvent(type,{...coords,bubbles:true,cancelable:true,pointerType:'mouse'}));
+    send('pointermove',transparent);
+    check(!cards[0].classList.contains('tutorial-card-raised'),'Transparent pixel activated the hitbox');
+    send('pointermove',opaque);
+    check(cards[0].classList.contains('tutorial-card-raised'),'Solid pixel did not activate the hitbox');
+    send('pointerdown',opaque);
+    await wait(25);
+    check(dialog.dataset.phase==='idle','Clicking a reference card dismissed the tutorial');
+    dialog.dispatchEvent(new KeyboardEvent('keydown',{key:'x',bubbles:true,cancelable:true}));
+    await until(()=>dialog.dataset.phase==='exit');
+    check(dialog.dataset.phase==='exit'&&button.hidden,'Continue did not start the exit');
+    await until(()=>dialog.querySelectorAll('video[data-tutorial-phase="Out"]').length===4,400);
+    await run;
+    check(!dialog.open&&dialog.querySelectorAll('video').length===0,'Tutorial layers survived exit');
+    const replay=tutorial.open();
+    check(dialog.open,'Tutorial skipped a repeat visit');
+    await until(()=>!button.hidden);
+    button.click();
+    await replay;
+    stage.dataset.sceneEntry='enter';
+    const gameLogo=stage.querySelector('.game-logo');
+    const entry=Promise.all([scene.enterGame(),tutorial.enterGameLogo()]);
+    check(stage.querySelector('.castle').getAnimations().length>0,'Field has no entry motion');
+    await until(()=>gameLogo.querySelector('canvas'));
+    const gameLogoSurface=gameLogo.querySelector('canvas');
+    await entry;
+    check(gameLogo.querySelector('video[loop]')&&gameLogo.querySelector('canvas')===gameLogoSurface,
+      'Game logo replaced its drawing surface on entering idle');
+    delete stage.dataset.sceneEntry;
+    const trail=stage.querySelector('.rf-bet-trail');
+    renderBetTrail(trail,['$0.80','$1.00','$2.00']);
+    const neighbor=trail.children[2].getBoundingClientRect();
+    renderBetTrail(trail,['$1.00','$2.00','$3.00'],1);
+    const middle=trail.children[1];
+    const animation=middle.getAnimations()[0];
+    check(middle.textContent==='$2.00'&&animation,'Bet did not slide');
+    animation.pause();animation.currentTime=0;
+    const start=middle.getBoundingClientRect();
+    check(Math.abs(start.x+start.width/2-neighbor.x-neighbor.width/2)<1.5,'New bet did not come from the right');
+    [...trail.children].forEach(slot=>slot.getAnimations().forEach(motion=>motion.finish()));
+    const left=trail.children[0].getBoundingClientRect();
+    renderBetTrail(trail,['$0.80','$1.00','$2.00'],-1);
+    const reverse=middle.getAnimations()[0];reverse.pause();reverse.currentTime=0;
+    const fromLeft=middle.getBoundingClientRect();
+    check(middle.textContent==='$1.00'&&Math.abs(fromLeft.x+fromLeft.width/2-left.x-left.width/2)<1.5,'New bet did not come from the left');
+    return {movingBackground:true,threeCards:true,surfacesRetained:true,skippedBlankFrames,maxWinCopyRaised:true,sourceSeamDifferences:await inspectSeams(),pixelHitbox:true,continueAfterEntry:true,immediateExit:true,betSlides:true,gameLogoIdle:true,font:true};
+  }
+  window.rankCheck=test();
+</script>

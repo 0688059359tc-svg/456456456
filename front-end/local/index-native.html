@@ -1,0 +1,107 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Night With Vampiress</title><link rel="stylesheet" href="/assets/interface/interface.css"><link rel="stylesheet" href="/assets/interface/responsive.css"><link rel="stylesheet" href="/game.css"></head><body><main><div id="royal-forge-preview"><div class="rf-stage">
+<div id="hall" class="scene-layer" aria-hidden="true"></div>
+<section class="castle" aria-label="Five reels, three rows"><div class="field" id="field"></div><div id="frame" class="scene-layer" aria-hidden="true"></div></section>
+<div id="character" class="scene-layer" aria-hidden="true"></div>
+  <nav class="rf-controls" aria-label="Game controls">
+    <div class="rf-hud-left">
+      <button type="button" class="rf-hud-button" data-key-art="menu" data-hud-open="menu" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false"></button>
+      <button type="button" class="rf-hud-button" data-key-art="shop" data-hud-open="shop" aria-label="Game mode shop" aria-haspopup="dialog"></button>
+      <div class="rf-hud-value rf-hud-balance"><small>Balance</small><strong data-hud-balance></strong></div>
+    </div>
+
+
+    <div class="rf-hud-right">
+      <button type="button" class="rf-hud-button" data-key-art="spin" data-mixed-spin aria-label="Spin" aria-keyshortcuts="Space"><span data-spin-remaining></span></button>
+      <div class="rf-hud-quick">
+      <button type="button" class="rf-hud-button" data-key-art="turbo" data-hud-turbo aria-pressed="false" aria-label="Fast Spin"></button>
+      <button type="button" class="rf-hud-button" data-key-art="auto" data-hud-open="auto" aria-pressed="false" aria-label="Autoplay" aria-haspopup="dialog" aria-expanded="false"><span class="rf-auto-label" aria-hidden="true"></span></button>
+      </div>
+    <div class="rf-hud-wager">
+      <button type="button" class="rf-hud-button" data-key-art="back" data-bet-step="-1" aria-label="Decrease bet"></button>
+      <button type="button" class="rf-hud-button rf-hud-bet" data-hud-open="bet" aria-label="Choose bet" aria-haspopup="dialog">
+        <span class="rf-hud-value rf-hud-icon">
+          <small>Bet</small>
+          <span class="rf-bet-trail">
+            <span data-bet-neighbor="-1" aria-hidden="true"></span>
+            <strong data-hud-bet></strong>
+            <span data-bet-neighbor="1" aria-hidden="true"></span>
+          </span>
+        </span>
+      </button>
+      <button type="button" class="rf-hud-button" data-key-art="back" data-bet-step="1" aria-label="Increase bet"></button>
+
+    </div>
+    </div>
+  </nav>
+  <p class="rf-hud-notice" role="status" aria-atomic="true"></p>
+  <dialog class="rf-hud-dialog rf-shop" data-hud-dialog="shop" aria-label="Game modes">
+    <p class="rf-hud-notice rf-shop-notice" role="status" aria-atomic="true"></p>
+    <div class="rf-shop-top">
+      <div class="rf-shop-wallet-bar" role="group" aria-label="Balance and bet"></div>
+      <button type="button" data-hud-close data-key-art="close" aria-label="Close shop"></button>
+    </div>
+    <div id="rf-shop-bet-presets" popover aria-label="Quick bet selection">
+      <label class="rf-choice-slider"><span>Bet <output data-bet-output></output></span><input type="range" data-bet-slider step="1"></label>
+    </div>
+    <section class="rf-shop-feature" aria-labelledby="rf-shop-mode">
+      <div class="rf-shop-details">
+        <div class="rf-shop-mode-copy" aria-live="polite">
+          <h3 id="rf-shop-mode"></h3>
+          <p data-shop-description></p>
+        </div>
+        <div class="rf-shop-order">
+          <div><small data-shop-cost-label></small><strong data-shop-cost></strong></div>
+          <button type="button" data-shop-select aria-describedby="rf-shop-funds">Buy</button>
+          <p id="rf-shop-funds" role="status" hidden>Insufficient balance</p>
+        </div>
+      </div>
+      <div class="rf-shop-preview"><div class="mode-sample" aria-hidden="true"></div></div>
+    </section>
+    <div class="rf-shop-cards" role="group" aria-label="Game modes"></div>
+  </dialog>
+  <dialog class="rf-hud-dialog rf-confirm" data-hud-dialog="confirm" aria-labelledby="rf-confirm-title" aria-describedby="rf-confirm-cost rf-confirm-message">
+    <div class="rf-confirm-icon"></div>
+    <h2 id="rf-confirm-title"></h2>
+    <strong id="rf-confirm-cost"></strong>
+    <p id="rf-confirm-message"></p>
+    <footer>
+      <button type="button" data-hud-close autofocus>Back</button>
+      <button type="button" data-confirm-ok>OK</button>
+    </footer>
+  </dialog>
+  <dialog class="rf-hud-dialog rf-hud-anchored rf-hud-compact" data-hud-dialog="menu" aria-label="Settings">
+    <button type="button" class="rf-settings-info" data-settings-info aria-controls="rf-rules-dialog" aria-haspopup="dialog" aria-label="Rules">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg>
+      <span>Info</span>
+    </button>
+    <section id="rf-settings-audio">
+      
+      <label class="rf-volume">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Zm13 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></svg>
+        <input aria-label="Interface sound volume" data-hud-volume="effects" type="range" min="0" max="100" value="100">
+      </label>
+    </section>
+  </dialog>
+<dialog id="rf-rules-dialog" class="rf-hud-dialog rf-rules-dialog" data-hud-dialog="rules" aria-labelledby="rf-rules-title"><header><h2 id="rf-rules-title">Rules</h2><button data-hud-close data-key-art="close" aria-label="Close rules"></button></header><section><p>Nine paylines pay from left to right for three or more matching symbols. A curtain makes its cell and the cells below it wild. Multipliers on wild reels used in a win multiply together.</p><p>Three scatter symbols award 8 free spins. Four or more award 12. Each free spin has a full wild reel. Three or more scatters in a bonus add 4 spins. The round ends at 69,696× the base bet. RTP is 96%.</p><table aria-label="Symbol payouts"><thead><tr><th>Symbol</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody id="paytable"></tbody></table></section></dialog>
+  <dialog class="rf-hud-dialog rf-hud-anchored rf-hud-compact" data-hud-dialog="bet" aria-label="Bet">
+    <output class="rf-bet-amount" data-bet-output></output>
+    <div class="rf-bet-adjust">
+      <button type="button" data-bet-step="-1" aria-label="Decrease bet">−</button>
+      <input type="range" data-bet-slider step="1" aria-label="Bet per spin">
+      <button type="button" data-bet-step="1" aria-label="Increase bet">+</button>
+    </div>
+    <div class="rf-bet-range"><span data-bet-min></span><span data-bet-max></span></div>
+  </dialog>
+  <dialog class="rf-hud-dialog rf-hud-anchored rf-hud-compact" data-hud-dialog="auto" aria-label="Autoplay">
+    <div class="rf-auto-options">
+      <label class="rf-choice-slider"><span>Auto Spin <output data-auto-output>10</output></span>
+        <input data-auto-count type="range" min="1" max="99" step="1" value="10"></label>
+    </div>
+    <div class="rf-auto-actions">
+      <button type="button" data-auto-unlimited>Unlimited</button>
+      <button type="button" class="rf-hud-primary" data-auto-start>Start</button>
+    </div>
+  </dialog>
+</div></div></main><div id="startup"><video id="intro" src="/assets/startup/intro.mp4" autoplay muted playsinline></video><video id="loading" src="/assets/startup/loading.mp4" preload="auto" muted playsinline></video><button id="retry" hidden>Retry loading</button></div><script type="module" src="/game.js"></script></body></html>
+
+

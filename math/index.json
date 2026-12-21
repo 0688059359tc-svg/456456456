@@ -1,0 +1,22 @@
+{
+  "modes": [
+    {
+      "name": "base",
+      "cost": 1,
+      "events": "base.jsonl.zst",
+      "weights": "base.csv"
+    },
+    {
+      "name": "normal",
+      "cost": 25,
+      "events": "normal.jsonl.zst",
+      "weights": "normal.csv"
+    },
+    {
+      "name": "super",
+      "cost": 40,
+      "events": "super.jsonl.zst",
+      "weights": "super.csv"
+    }
+  ]
+}

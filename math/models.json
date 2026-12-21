@@ -1,0 +1,92 @@
+{
+  "base_A": {
+    "outcomes": 18000,
+    "rtp": 0.96,
+    "standardDeviation": 87.20427832961076,
+    "positiveReturn": 0.2468107355619056,
+    "netWin": 0.07286293327920493,
+    "max": 69696,
+    "bonusFrequency": 0.0044217507622772365,
+    "retriggerPerRound": 0.000005889777905131185
+  },
+  "base_C": {
+    "outcomes": 18000,
+    "rtp": 0.96,
+    "standardDeviation": 103.8798619982656,
+    "positiveReturn": 0.19480066892439182,
+    "netWin": 0.013507944801735417,
+    "max": 69696,
+    "bonusFrequency": 0.0012834729446110477,
+    "retriggerPerRound": 0.000011726058531174879
+  },
+  "base_B": {
+    "outcomes": 18000,
+    "rtp": 0.96,
+    "standardDeviation": 97.8999481093119,
+    "positiveReturn": 0.21449559535169097,
+    "netWin": 0.035984211546488405,
+    "max": 69696,
+    "bonusFrequency": 0.0024718611687243887,
+    "retriggerPerRound": 0.000009516003344356196
+  },
+  "normal_A": {
+    "outcomes": 1600,
+    "rtp": 0.96,
+    "standardDeviation": 6.613800698846795,
+    "positiveReturn": 0.9842609171655374,
+    "netWin": 0.06987376390974377,
+    "max": 69696,
+    "bonusFrequency": 0.999999999999986,
+    "retriggerPerRound": 0.003986269633877646
+  },
+  "normal_C": {
+    "outcomes": 1600,
+    "rtp": 0.96,
+    "standardDeviation": 13.272931734236984,
+    "positiveReturn": 0.9836748188979503,
+    "netWin": 0.03580920738922958,
+    "max": 69696,
+    "bonusFrequency": 1.000000000000009,
+    "retriggerPerRound": 0.0032656610525309223
+  },
+  "normal_B": {
+    "outcomes": 1600,
+    "rtp": 0.96,
+    "standardDeviation": 9.58905547215639,
+    "positiveReturn": 0.9840475610067646,
+    "netWin": 0.057473312770620115,
+    "max": 69696,
+    "bonusFrequency": 1.0000000000000067,
+    "retriggerPerRound": 0.003723947959499137
+  },
+  "super_A": {
+    "outcomes": 1600,
+    "rtp": 0.96,
+    "standardDeviation": 5.094412331567285,
+    "positiveReturn": 0.9979045510387808,
+    "netWin": 0.05745946821180905,
+    "max": 69696,
+    "bonusFrequency": 1.0000000000000053,
+    "retriggerPerRound": 0.015789969586636567
+  },
+  "super_C": {
+    "outcomes": 1600,
+    "rtp": 0.96,
+    "standardDeviation": 10.205318481979564,
+    "positiveReturn": 0.9978457347494144,
+    "netWin": 0.031500427860396064,
+    "max": 69696,
+    "bonusFrequency": 1.0000000000000235,
+    "retriggerPerRound": 0.015343445680484298
+  },
+  "super_B": {
+    "outcomes": 1600,
+    "rtp": 0.96,
+    "standardDeviation": 7.292819286512364,
+    "positiveReturn": 0.9978840678167168,
+    "netWin": 0.048419034108053774,
+    "max": 69696,
+    "bonusFrequency": 1.0000000000000178,
+    "retriggerPerRound": 0.015634464225318327
+  }
+}

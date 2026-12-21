@@ -1,0 +1,47 @@
+/* Night with Vampires typography. Keep this file beside the fonts/ directory. */
+@font-face {
+  font-family: "Vampiress Nocturne Text";
+  src: url("./fonts/VampiressNocturneText-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vampiress Nocturne Text";
+  src: url("./fonts/VampiressNocturneText-Bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vampiress Nocturne Display";
+  src: url("./fonts/Vampiress_Nocturne_Display.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  --nwv-font-text: "Vampiress Nocturne Text", system-ui, sans-serif;
+  --nwv-font-display: "Vampiress Nocturne Display", Georgia, serif;
+}
+body {
+  font-family: var(--nwv-font-text);
+}
+button, input, select, textarea {
+  font-family: inherit;
+}
+[data-nwv-font="display"], .nwv-type-display {
+  font-family: var(--nwv-font-display);
+  font-weight: 400;
+  font-synthesis: none;
+}
+[data-nwv-font="text"], .nwv-type-text {
+  font-family: var(--nwv-font-text);
+}
+[data-nwv-font="strong"], .nwv-type-strong {
+  font-family: var(--nwv-font-text);
+  font-weight: 700;
+}
+[data-nwv-numeric], .nwv-type-numeric {
+  font-variant-numeric: tabular-nums lining-nums;
+}

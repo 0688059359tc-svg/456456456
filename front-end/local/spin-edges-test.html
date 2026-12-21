@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../game.css">
+<main id="royal-forge-preview"><div class="rf-stage">
+  <div id="hall"></div>
+  <section class="castle"><div class="field" id="field"></div><div id="frame"></div></section>
+</div></main>
+<script type="module">
+  import {prepareGameplayFx} from '../gameplay-fx.js';
+  import {prepareRanks,rankSprite} from '../ranks.js';
+  import {createReels} from '../reels.js';
+
+  const field=document.querySelector('.field');
+  const cells=Array.from({length:15},()=>{
+    const cell=document.createElement('span');cell.className='cell';field.append(cell);return cell;
+  });
+  const board=Array.from({length:5},()=>['a','j','q']);
+  const paint=(cell,id)=>cell.replaceChildren(rankSprite(id));
+  const draw=value=>value.flat().forEach((id,index)=>paint(cells[index],id));
+  const assert=(condition,message)=>{if(!condition)throw Error(message);};
+
+  async function test(){
+    const [fx]=await Promise.all([prepareGameplayFx(field),prepareRanks()]);
+    assert(fx,'Missing imported effect');
+    const fieldStyle=getComputedStyle(field);
+    const image=new Image();
+    image.src=fieldStyle.backgroundImage.slice(5,-2);
+    await image.decode();
+    assert(image.naturalWidth===1132&&image.naturalHeight===695,'Wrong board texture');
+    assert(fieldStyle.backgroundSize==='cover','Board texture does not cover the field');
+    assert(getComputedStyle(document.querySelector('#hall'),'::after').backgroundImage.includes('radial-gradient'),'Missing background vignette');
+    draw(board);
+    const reels=createReels(field,cells,draw,paint);
+    const speeds=[];
+    for(const speed of [0,1,2]){
+      const phases=new Set(),presented=new Set();
+      const start=performance.now();
+      let effectEnd,firstImpact,firstStop,finished=false,decoded=false;
+      const reveal=reels.reveal(board,{speed,fx}).then(()=>{finished=true;});
+      const firstReel=field.querySelector('.reel-strip').getAnimations()[0];
+      void firstReel.finished.then(()=>{firstStop=performance.now()-start;});
+      while(!finished){
+        const layers=field.querySelectorAll('.gameplay-fx-edges');
+        assert(layers.length<=1,'Duplicate edge layer');
+        const layer=layers[0];
+        if(layer){
+          assert(layer.getBoundingClientRect().width===field.getBoundingClientRect().width,'Edge width differs from field');
+          assert(Number(getComputedStyle(layer).zIndex)<Number(getComputedStyle(cells[0]).zIndex),'Edge layer covers symbols');
+          for(const clip of layer.children){
+            phases.add(clip.dataset.phase);
+            if(clip.style.opacity==='1'&&clip.readyState>=2)presented.add(clip.dataset.phase);
+            if(clip.readyState>=2&&clip.videoWidth===1132)decoded=true;
+          }
+        }else effectEnd??=performance.now()-start;
+        if(field.querySelector('.rank-landing-clip'))firstImpact??=performance.now()-start;
+        await new Promise(requestAnimationFrame);
+      }
+      await reveal;
+      assert(decoded&&phases.has('in')&&phases.has('out'),'Edge asset did not run at speed '+speed+' '+[...phases]);
+      assert(firstImpact<effectEnd&&effectEnd<firstStop,'Edge effect did not end during braking at speed '+speed);
+      speeds.push({speed,phases:[...phases].join(' → '),presented:[...presented].join(' → '),
+        effectEnd:Math.round(effectEnd),firstImpact:Math.round(firstImpact),firstStop:Math.round(firstStop)});
+    }
+    const quick=reels.reveal(board,{fx});
+    reels.slam();
+    assert(!field.querySelector('.gameplay-fx-edges'),'Quick stop retained the edge effect');
+    await quick;
+    return {board:[image.naturalWidth,image.naturalHeight],vignette:true,speeds,quickStop:true};
+  }
+  window.rankCheck=test();
+</script>

@@ -1,0 +1,217 @@
+/* Keep the cabinet independent of the replay viewport inside the shop. */
+@media (max-aspect-ratio: 5/4) {
+  :root:not([data-shop-replay]) main #royal-forge-preview .rf-stage {
+    --hud-width: min(96vw, 680px);
+    --hud-spin-size: min(27vw, 15dvh, 138px);
+    --spin-bottom: max(10px, env(safe-area-inset-bottom));
+    --board-top: max(env(safe-area-inset-top), min(19dvh, 42vw));
+    --board-bottom: calc(var(--spin-bottom) + var(--hud-spin-size) * 1.63 + 10px);
+    --board-art-scale: 1.04;
+  }
+  :root:not([data-shop-replay]) #royal-forge-preview .rf-stage .rf-character {
+    --sprite-width: min(52vw, 32dvh);
+    inset: max(env(safe-area-inset-top), 1dvh) 1vw auto auto;
+  }
+  #royal-forge-preview .rf-cabinet .rf-game-logo {
+    left: 1%;
+    width: min(46vw, 23dvh);
+    bottom: calc(100% + 1dvh);
+  }
+  #royal-forge-preview .rf-stage .rf-controls {
+    --hud-quick-size: clamp(40px, 11.5vw, 60px);
+    --hud-settings-size: var(--hud-quick-size);
+    --hud-footer-size: clamp(34px, 9.5vw, 46px);
+    --hud-row-gap: clamp(5px, 1dvh, 10px);
+    --hud-money-size: clamp(13px, 3.5vw, 19px);
+  }
+  .rf-controls .rf-hud-right {
+    grid-template-columns: var(--hud-spin-size);
+    padding-right: 1vw;
+  }
+  .rf-controls .rf-hud-quick {
+    top: 0;
+    translate: none;
+    gap: 1px;
+  }
+  .rf-controls .rf-hud-wager {
+    width: min(59cqw, 310px);
+    justify-self: end;
+  }
+  .rf-controls .rf-hud-balance strong { font-size: min(5vw, 27px); }
+  .rf-controls .rf-hud-balance small { font-size: min(3vw, 15px); }
+  #royal-forge-preview .rf-controls .rf-hud-button[data-hud-open="menu"] {
+    bottom: calc(100% - 4px);
+  }
+  #royal-forge-preview .rf-controls .rf-hud-button[data-hud-open="shop"] { width: 110%; }
+  .rf-controls .rf-bet-trail { column-gap: 3px; }
+  .rf-controls .rf-hud-wager .rf-hud-value { gap: 1px; }
+  .rf-tutorial-scene .rf-tutorial-card .rf-tutorial-copy {
+    font-size: clamp(9px, 6.9cqw, 18px);
+    line-height: 1.08;
+    gap: .25em;
+    inset-inline: 18%;
+    top: 73%;
+  }
+  .rf-tutorial-scene .rf-tutorial-card[data-card="bonus"] .rf-tutorial-copy { font-size: 7.7cqw; }
+  .rf-tutorial-scene .rf-tutorial-limit { font-size: 1.8em; }
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .rf-shop .rf-shop-cards { overflow: visible; padding: 0; }
+  .rf-shop .rf-shop-preview { min-height: 120px; }
+  .rf-shop .rf-shop-wallet-bar { min-height: 40px; }
+  .rf-shop-wallet-bar .rf-hud-wager { width: min(54vw, 260px); }
+  .rf-shop-wallet-bar .rf-bet-trail { column-gap: 2px; }
+  .rf-shop-wallet-bar .rf-hud-value { gap: 2px; }
+  .rf-shop .rf-shop-order { gap: 2px; }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 650px) {
+  #royal-forge-preview .rf-shop[open] { --shop-gutter: 8px; gap: 7px; }
+  .rf-shop .rf-shop-details { padding: 12px 15px; gap: 5px; }
+  .rf-shop .rf-shop-mode-copy { gap: 3px; }
+  .rf-shop .rf-shop-details p { font-size: 11px; line-height: 1.24; }
+  .rf-shop .rf-shop-order { padding-top: 4px; }
+  #royal-forge-preview .rf-shop .rf-shop-cards button { height: 65px; gap: 1px; }
+}
+@media (aspect-ratio > 5/4) and (max-width: 1280px) {
+  .rf-controls .rf-hud-wager {
+    grid-column: 1 / -1;
+    justify-self: end;
+    width: max(100%, 21vw);
+  }
+  .rf-controls .rf-hud-balance strong { font-size: clamp(14px, 2.25vw, 24px); }
+}
+@media (aspect-ratio > 5/4) and (max-height: 359px) {
+  :root:not([data-shop-replay]) main #royal-forge-preview .rf-stage {
+    --machine-width: 55vw;
+    --hud-width: 97vw;
+    --spin-bottom: max(4px, env(safe-area-inset-bottom));
+    --hud-spin-size: min(14vw, 24dvh);
+    --board-bottom: calc(30px + var(--spin-bottom));
+    --board-art-scale: 1.07;
+  }
+  #royal-forge-preview .rf-stage .rf-controls {
+    --hud-quick-size: min(7vw, 12dvh);
+    --hud-settings-size: var(--hud-quick-size);
+    --hud-footer-size: 26px;
+    --hud-row-gap: 2px;
+    --hud-side-gap: 2px;
+    --hud-money-size: 12px;
+  }
+  .rf-controls .rf-hud-quick { top: -3px; gap: 0; }
+  .rf-controls .rf-hud-wager { width: max(100%, 155px); column-gap: 1px; }
+  .rf-controls .rf-hud-value { gap: 0; }
+  .rf-controls .rf-hud-value small { font-size: 9px; }
+  .rf-controls .rf-bet-trail { column-gap: 2px; padding-block: 1px; }
+  #royal-forge-preview .rf-controls [data-mixed-spin] { top: -3px; }
+  #royal-forge-preview .rf-stage .rf-character {
+    --sprite-width: min(36vw, 70dvh);
+    inset-block-end: 7dvh;
+  }
+  .rf-tutorial-scene .rf-tutorial-card .rf-tutorial-copy { font-size: 1.8cqw; }
+  .rf-tutorial .rf-tutorial-continue { font-size: 10px; bottom: 0; padding: 4px; }
+  .rf-bonus-intro .rf-tutorial-continue, #royal-forge-preview .rf-win-banner .rf-tutorial-continue {
+    font-size: 11px; bottom: 2px; padding: 4px;
+  }
+  #royal-forge-preview .rf-shop[open] { padding: 5px 9px; gap: 4px; }
+  #royal-forge-preview .rf-shop .rf-shop-top button { min-height: 26px; padding-block: 0; }
+  #royal-forge-preview .rf-shop-top button[data-key-art][data-hud-close] { width: 28px; min-width: 28px; }
+  .rf-shop .rf-shop-feature { --shop-columns: 42fr 58fr; }
+  .rf-shop .rf-shop-wallet-bar { --hud-footer-size: 26px; --hud-money-size: 12px; }
+  .rf-shop-wallet-bar .rf-hud-wager { width: 155px; column-gap: 1px; }
+  .rf-shop-wallet-bar .rf-hud-value { gap: 0; }
+  .rf-shop-wallet-bar .rf-hud-value small { font-size: 9px; }
+  .rf-shop-wallet-bar .rf-bet-trail { padding-block: 1px; column-gap: 2px; }
+  .rf-shop .rf-shop-preview { min-height: 100px; }
+  .rf-shop .rf-shop-details { padding: 8px 10px; gap: 4px; }
+  .rf-shop .rf-shop-mode-copy { gap: 2px; }
+  .rf-shop .rf-shop-details h3 { font-size: 14px; }
+  .rf-shop .rf-shop-details p, .rf-shop #rf-shop-funds { font-size: 9px; line-height: 1.15; }
+  .rf-shop .rf-shop-order { grid-template-rows: auto; gap: 1px; padding-top: 2px; }
+  .rf-shop .rf-shop-order small { font-size: 7px; }
+  .rf-shop .rf-shop-order strong { font-size: 12px; }
+  #royal-forge-preview .rf-shop .rf-shop-order [data-shop-select] { min-height: 24px; font-size: 10px; }
+  .rf-shop .rf-shop-cards { grid-template-columns: repeat(6,minmax(0,1fr)); padding: 0; gap: 2px; }
+  #royal-forge-preview .rf-shop .rf-shop-cards button { height: 52px; font-size: 9px; padding: 0 0 3px; gap: 1px; }
+  .rf-shop .rf-shop-cards strong { font-size: 8px; }
+}
+
+[data-light-graphics] #royal-forge-preview .rf-shop,
+[data-light-graphics] #royal-forge-preview .rf-rules-dialog::backdrop { backdrop-filter: none; background-color: #100c0adc; }
+.rf-ember-light {
+  box-shadow: inset 0 0 3px 1px #ffda83, inset 0 0 15px #ff7500bb;
+  background: linear-gradient(90deg, #ff972b44, transparent 25% 75%, #ff972b44);
+}
+[data-light-graphics] #royal-forge-preview .rf-field[data-spinning] .rf-idle-shine::after,
+[data-light-graphics] #royal-forge-preview .rf-field[data-spinning] .rf-idle-art[data-ready] {
+  animation-play-state: paused;
+}
+
+/* The visible frame extends above and below the square reel grid. */
+[data-phone-layout] #royal-forge-preview .rf-character-layer { display:none }
+:root[data-phone-layout]:not([data-shop-replay]) #royal-forge-preview .rf-cabinet .rf-game-logo {
+  inset: auto auto calc(100% + .5dvh) 50%;
+  translate: -50% 0;
+  width: min(52vw, 22dvh);
+}
+:root[data-phone-layout]:not([data-shop-replay]) main #royal-forge-preview .rf-board-area .rf-machine { top:0 }
+@media (max-aspect-ratio: 5/4) {
+  :root[data-phone-layout]:not([data-shop-replay]) main #royal-forge-preview .rf-stage {
+    --board-top: calc(env(safe-area-inset-top) + 16dvh);
+    --board-bottom: calc(var(--spin-bottom) + var(--hud-spin-size) + max(44px, 11.5vw) + clamp(34px,9.5vw,46px) + 1dvh);
+    --board-art-scale: 1.03;
+  }
+  :root[data-phone-layout]:not([data-shop-replay]) main #royal-forge-preview .rf-stage .rf-cabinet {
+    width: min(94%, calc(var(--rf-cabinet-height-limit,100dvh) * .94));
+  }
+}
+@media (aspect-ratio > 5/4) {
+  :root[data-phone-layout]:not([data-shop-replay]) main #royal-forge-preview .rf-stage {
+    --board-top: calc(env(safe-area-inset-top) + 13dvh);
+    --board-bottom: calc(var(--spin-bottom) + 9dvh);
+    --board-art-scale: .96;
+    --hud-width: 97vw;
+    --hud-spin-size: min(15vw,24dvh);
+  }
+  :root[data-phone-layout]:not([data-shop-replay]) #royal-forge-preview .rf-cabinet .rf-game-logo { width:18dvh }
+}
+
+[data-phone-layout] #royal-forge-preview :is(.rf-controls,.rf-hud-dialog) button {
+  touch-action: manipulation;
+}
+[data-phone-layout] #royal-forge-preview .rf-controls .rf-hud-button::before,
+[data-phone-layout] #royal-forge-preview .rf-hud-dialog :is([data-key-art],.rf-hud-bet)::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 50%; translate: -50% -50%;
+  width: max(100%, 46px);
+  height: max(100%, 46px);
+}
+[data-phone-layout] #royal-forge-preview .rf-hud-compact[data-hud-dialog="menu"] {
+  width: min(300px, calc(100vw - 22px)); padding: 10px 18px;
+}
+[data-phone-layout] #royal-forge-preview .rf-settings-info { min-height:44px; min-width:100px }
+[data-phone-layout] #royal-forge-preview .rf-volume { margin-top:2px; align-items:center }
+[data-phone-layout] #royal-forge-preview .rf-volume svg { width:20px }
+[data-phone-layout] #royal-forge-preview input[type="range"] {
+  box-sizing:border-box; height:48px; min-height:48px; padding:0; margin:0;
+  touch-action:none; cursor:pointer; accent-color:white;
+}
+[data-phone-layout] #royal-forge-preview .rf-hud-compact input[type="range"]::-webkit-slider-thumb {
+  width:22px; height:22px; margin-top:-9.5px; box-shadow:0 1px 4px #0008;
+}
+[data-phone-layout] #royal-forge-preview input[type="range"]::-moz-range-thumb {
+  width:22px; height:22px; border:0; border-radius:50%; background:white;
+}
+[data-phone-layout] #royal-forge-preview .rf-hud-compact[data-hud-dialog="bet"] { width:min(300px, calc(100vw - 22px)) }
+[data-phone-layout] .rf-hud-compact .rf-bet-adjust { grid-template-columns:44px minmax(0,1fr) 44px }
+[data-phone-layout] .rf-hud-compact .rf-bet-range { margin-inline:49px }
+[data-phone-layout] #royal-forge-preview :is(.rf-bet-adjust,.rf-auto-actions,.rf-confirm) button { min-height:44px }
+[data-phone-layout] #royal-forge-preview .rf-shop-top button[data-key-art][data-hud-close] { min-width:44px; width:44px }
+@media (min-height: 360px) {
+  [data-phone-layout] #royal-forge-preview .rf-shop [data-shop-select] { min-height:44px }
+}
+[data-phone-layout] #royal-forge-preview .rf-hud-quick { --hud-quick-size:max(44px,min(11.5vw,60px)) }
+@media (max-height:360px) {
+  [data-phone-layout] #royal-forge-preview .rf-hud-quick { --hud-quick-size:38px }
+}

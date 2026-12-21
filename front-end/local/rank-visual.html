@@ -1,0 +1,311 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../game.css">
+<style>
+  body{background:#271126}
+  #field{width:800px;height:420px;left:30px;top:80px}
+</style>
+<div class="field" id="field"></div>
+<div id="hall" class="scene-layer"></div>
+<div id="frame" class="scene-layer"></div>
+<div id="character" class="scene-layer"></div>
+<script type="module">
+  import {prepareRanks,rankSprite,playRankWins,playScatterWins,playSymbolPhase} from '../ranks.js';
+  import {createReels} from '../reels.js';
+  import {prepareScene} from '../scene.js';
+  import {showPaylines} from '../paylines.js';
+  import {createGameplayFx} from '../gameplay-fx.js';
+  const field=document.querySelector('#field');
+  const cells=Array.from({length:15},()=>{
+    const cell=document.createElement('span');cell.className='cell';field.append(cell);return cell;
+  });
+  function paint(cell,id){
+    cell.replaceChildren(rankSprite(id)??document.createTextNode(id==='wild'?'W ×4 · ✶':id));
+  }
+  async function checkEndpoints(clip){
+    const decoder=new ImageDecoder({data:await (await fetch(clip.src)).arrayBuffer(),type:'image/webp'});
+    await decoder.tracks.ready;
+    const png=clip.parentElement.firstElementChild;
+    await png.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=clip.naturalWidth;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const offset=(canvas.width-png.naturalWidth)/2;
+    ctx.drawImage(png,offset,offset);
+    const expected=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    try{
+      for(const frameIndex of [0,decoder.tracks.selectedTrack.frameCount-1]){
+        const {image}=await decoder.decode({frameIndex});
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(image,0,0);
+        image.close();
+        const actual=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        if(actual.some((value,index)=>value!==expected[index]))throw Error('Endpoint differs from the static pose');
+      }
+    }finally{decoder.close();}
+  }
+  const board=[
+    ['a','j','k'],['a','j','q'],['wild','j','10'],['a','q','10'],['a','k','q']
+  ];
+  const draw=grid=>grid.flat().forEach((id,i)=>paint(cells[i],id));
+  async function check(){
+    await prepareRanks();
+    draw(board);
+    await Promise.all([...field.querySelectorAll('img')].map(img=>img.decode()));
+    if(field.querySelectorAll('img').length!==14)throw Error('Static PNG coverage');
+    const reels=createReels(field,cells,draw,paint);
+    const landing=reels.reveal(board,{speed:1});
+    if(!field.querySelector('.reel-strip img'))throw Error('Missing reel PNG');
+    for(const animation of field.getAnimations({subtree:true})){
+      animation.pause();
+      const {delay,duration}=animation.effect.getTiming();
+      animation.currentTime=delay+duration-.01;
+    }
+    await new Promise(requestAnimationFrame);
+    const centers=nodes=>[...nodes].map(node=>{
+      const r=node.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width];
+    });
+    const targets=[...field.querySelectorAll(':scope>.cell .rank-sprite')];
+    const ending=centers(targets);
+    for(const animation of field.getAnimations({subtree:true}))animation.finish();
+    await landing;
+    const settled=centers(field.querySelectorAll('.rank-sprite'));
+    if(!targets.every(target=>target.isConnected))throw Error('Landing replaced a symbol node');
+    const alignment=Math.max(...ending.flatMap((entry,index)=>entry.map((value,axis)=>Math.abs(value-settled[index][axis]))));
+    if(alignment>.5)throw Error('Reel landing position change: '+alignment);
+    const lines=[[0,0,0,0,0],[0,0,0,0,1],[1,1,1,1,1]];
+    const wins=[{line:0,symbol:'a',count:5},{line:1,symbol:'a',count:4},{line:2,symbol:'j',count:3}];
+    const clearLines=showPaylines(field,lines,wins);
+    const paths=[...field.querySelectorAll('.payline-stroke')];
+    if(paths.length!==3||paths[2].getAttribute('points')!=='0.5,1.5 1.5,1.5 2.5,1.5')throw Error('Wrong payline positions');
+    const played=playRankWins(cells,lines,wins);
+    const videos=[...field.querySelectorAll('.rank-win-clip')];
+    if(videos.length!==7)throw Error('Duplicate or missing clip: '+videos.length);
+    const started=performance.now();
+    while(performance.now()-started<1200 && !videos.every(v=>v.parentElement?.classList.contains('rank-win-visible'))) {
+      await new Promise(requestAnimationFrame);
+    }
+    if(!videos.every(v=>v.parentElement?.classList.contains('rank-win-visible')))throw Error('Frames not displayed');
+    await checkEndpoints(videos[0]);
+    const lineZ=Number(getComputedStyle(field.querySelector('.payline-layer')).zIndex);
+    if(videos.some(v=>Number(getComputedStyle(v.closest('.cell')).zIndex)>=lineZ))
+      throw Error('Win animation covers a payline');
+    const video=videos[0], box=video.getBoundingClientRect(), sprite=video.parentElement.getBoundingClientRect();
+    if(Math.abs(box.width/sprite.width-1.75)>.01 || Math.abs((box.x+box.width/2)-(sprite.x+sprite.width/2))>1
+      || Math.abs((box.y+box.height/2)-(sprite.y+sprite.height/2))>1)throw Error('Overlay sizing or offset');
+    if(cells[6].querySelector('video')||cells[6].textContent!=='W ×4 · ✶')throw Error('Wild or Scatter replaced');
+    await played;
+    clearLines();
+    if(field.querySelector('.rank-win-clip')||field.querySelectorAll('img').length!==14)throw Error('Static PNG not restored');
+    const otherRanks=['10','k','q'];
+    draw(Array.from({length:5},()=>otherRanks));
+    const otherPlayback=playRankWins(cells,[[0,0,0],[1,1,1],[2,2,2]],
+      otherRanks.map((symbol,line)=>({line,symbol,count:3})));
+    const otherVideos=[...field.querySelectorAll('.rank-win-clip')];
+    if(otherVideos.length!==9)throw Error('Missing clips for 10, K or Q');
+    await otherPlayback;
+    if(field.querySelector('.rank-win-clip')||field.querySelectorAll('img').length!==15)throw Error('Second board not restored');
+    return {testedRanks:['A','J','10','K','Q'],staticPng:14,distinctWinClips:videos.length,ratio:box.width/sprite.width,alignment,restored:true,wildPreserved:true};
+  }
+  async function checkScene(){
+    const logo=new Image();logo.src='../assets/scene/vampires/game-logo.png';
+    await logo.decode();
+    const scene=await prepareScene();
+    await scene.start();
+    const frame=document.querySelector('#frame img');
+    if(!frame?.src.endsWith('/game-frame.png')||document.querySelector('#frame video'))throw Error('Wrong frame layer');
+    const wait=()=>new Promise(r=>setTimeout(r,35));
+    let idle;
+    for(let i=0;i<110&&!idle;i++){
+      await wait();idle=document.querySelector('#character video[loop]');
+    }
+    if(!idle)throw Error('Idle did not start');
+    let previous=idle.currentTime,maxRate=idle.playbackRate,wrapped=false;
+    for(let i=0;i<145&&!wrapped;i++){
+      await wait();
+      maxRate=Math.max(maxRate,idle.playbackRate);
+      if(idle.currentTime<previous-.5)wrapped=true;
+      previous=idle.currentTime;
+    }
+    if(!wrapped||maxRate<2||idle.paused)throw Error('Idle seam pacing did not run');
+    const frameBox=JSON.stringify(frame.getBoundingClientRect());
+    const actor=document.querySelector('#character');
+    const actorBox=JSON.stringify(actor.getBoundingClientRect());
+    const reaction=scene.react(100);
+    let sawPulse=false,sawActorOverlap=false;
+    for(let i=0;i<65;i++){
+      await wait();
+      const pulse=document.querySelector('#frame video.frame-pulse');
+      if(pulse && pulse.currentTime>0 && getComputedStyle(pulse).opacity>0){
+        if(!getComputedStyle(pulse).maskImage.includes('game-frame.png'))throw Error('Pulse has no frame mask');
+        sawPulse=true;
+      }
+      if(document.querySelectorAll('#character video').length===2)sawActorOverlap=true;
+      if(JSON.stringify(frame.getBoundingClientRect())!==frameBox || getComputedStyle(frame).filter!=='none')throw Error('Frame geometry or sharpness changed');
+      const coverage=[...actor.querySelectorAll('video')].reduce((sum,clip)=>sum+Number(getComputedStyle(clip).opacity),0);
+      if(coverage<.98||JSON.stringify(actor.getBoundingClientRect())!==actorBox)throw Error('Character coverage or geometry changed at the handoff');
+    }
+    await reaction;
+    if(!sawPulse||!sawActorOverlap||document.querySelector('#frame video')||!document.querySelector('#character video[loop]'))throw Error('Reaction lifecycle failed');
+    for(let row=0;row<3;row++){
+      const layer=scene.effects.expand(2,row);
+      if(!layer)throw Error('Curtain art missing');
+      const column=layer.querySelector('.column-curtain');
+      const bounds=layer.getBoundingClientRect(),art=column.getBoundingClientRect();
+      const visible=bounds.bottom-Math.max(bounds.top,art.top);
+      if(Math.abs(visible-bounds.height*(3-row)/3)>.5 || getComputedStyle(layer).overflow!=='hidden')
+        throw Error('Curtain row coverage or clipping is incorrect for row '+row);
+      const blood=layer.querySelector('.column-blood').getBoundingClientRect();
+      if(Math.abs(blood.top-art.top)>.01)throw Error('Blood detached from the curtain');
+    }
+    const effect=field.querySelector('.column-effect');
+    if(effect.style.left!=='40%'||Math.abs(effect.clientWidth/field.clientWidth-.2)>.005)throw Error('Curtain misaligned');
+    for(let i=0;i<70&&!effect.querySelector('.column-blood[loop]');i++)await wait();
+    if(!effect.querySelector('.column-blood[loop]'))throw Error('Blood idle did not start: '+JSON.stringify([...effect.querySelectorAll('video')].map(v=>[v.className,v.readyState,v.currentTime,v.duration,v.paused,v.error?.message])));
+    const blood=effect.querySelector('.column-blood');
+    await scene.react(500);
+    if(!effect.isConnected||blood.paused||!blood.loop)throw Error('Curtain did not persist after the win');
+    const reels=createReels(field,cells,draw,paint);
+    const spin=reels.reveal(board,{speed:1,curtains:{
+      take:scene.effects.take,clear:scene.effects.clear,
+      land:()=>new Map([[3,scene.effects.expand(3)]])
+    }});
+    const incoming=field.querySelector(':scope>.column-effect');
+    if(!effect.closest('.reel-strip')||effect.querySelector('.column-blood')!==blood||blood.paused)
+      throw Error('Outgoing curtain lost its blood or reel');
+    if(incoming===effect||!incoming.getAnimations().length)throw Error('Incoming curtain did not join the reel');
+    await spin;
+    if(effect.isConnected||!blood.paused||!incoming.isConnected||incoming.querySelectorAll('video').length!==2)
+      throw Error('Curtain did not clear with the outgoing reel');
+    return {frame:[frame.naturalWidth,frame.naturalHeight],logo:[logo.naturalWidth,logo.naturalHeight],idleWrapped:wrapped,maxRate,curtainAndBlood:true,pulse:sawPulse,actorOverlap:sawActorOverlap};
+  }
+  async function checkPremium(){
+    const premium=['lantern','bull-skull','artifact','scatter'];
+    const board=[...Array(3)].map(()=>premium.slice(0,3));
+    board.push(['scatter','scatter','scatter'],['a','j','q']);
+    draw(board);
+    const wins=premium.slice(0,3).map((symbol,line)=>({symbol,line,count:3}));
+    const completion=Promise.all([
+      playRankWins(cells,[[0,0,0],[1,1,1],[2,2,2]],wins),
+      playScatterWins(cells,board,3)
+    ]);
+    const clips=[...field.querySelectorAll('.rank-win-clip')];
+    if(clips.length!==12)throw Error('Missing premium win clips');
+    await Promise.all(clips.map(clip=>clip instanceof HTMLVideoElement
+      ? (clip.readyState>=2?Promise.resolve():new Promise(resolve=>clip.addEventListener('loadeddata',resolve,{once:true})))
+      : clip.decode()));
+    await Promise.all(clips.slice(0,3).map(checkEndpoints));
+    for(const clip of clips){
+      const scatter=clip.parentElement.dataset.rank==='scatter';
+      if((clip.videoWidth??clip.naturalWidth)!==(scatter?512:896))throw Error('Unexpected premium canvas');
+      if(clip.style.width!==(scatter?'100%':'175%'))throw Error('Wrong premium overlay width');
+    }
+    await completion;
+    if(field.querySelector('.rank-win-clip')||field.querySelectorAll('.rank-sprite img').length!==15)
+      throw Error('Premium PNG not restored');
+    return {premium:premium.length,decoded:clips.length,restored:true};
+  }
+  async function checkLanding(){
+    const allSymbols=[['10','a','j'],['k','q','scatter'],['lantern','bull-skull','artifact'],['a','a','a'],['q','q','q']];
+    const reels=createReels(field,cells,draw,paint);
+    const played=reels.reveal(allSymbols,{speed:2});
+    const originals=[...field.querySelectorAll(':scope>.cell .rank-sprite img')];
+    const recorded=new Set();
+    let beforeStop=false,afterStop=false,finished=false,minCoverage=1;
+    const restoredOnTop=new Set();
+    played.then(()=>{finished=true});
+    while(!finished){
+      await new Promise(requestAnimationFrame);
+      const active=[...field.querySelectorAll(':scope>.cell .rank-win-visible')];
+      for(const image of originals){
+        const clips=[...image.parentElement.querySelectorAll('.rank-win-clip')];
+        const base=Number(getComputedStyle(image).opacity);
+        const overlay=Math.max(0,...clips.map(clip=>Number(getComputedStyle(clip).opacity)));
+        if(image.parentElement.classList.contains('rank-impact-restored')){
+          if(base!==1||overlay!==0)throw Error('Landing did not swap to the final frame in one paint');
+          restoredOnTop.add(image.parentElement.dataset.rank);
+        }
+        minCoverage=Math.min(minCoverage,1-(1-base)*(1-overlay));
+      }
+      for(const sprite of active)recorded.add(sprite.dataset.rank);
+      if(active.length&&field.classList.contains('reels-moving'))beforeStop=true;
+      if(active.length&&!field.classList.contains('reels-moving'))afterStop=true;
+    }
+    if(recorded.size!==9||!beforeStop||!afterStop)throw Error('Landing timing or coverage incorrect');
+    if(restoredOnTop.size!==8)throw Error('Landing WebPs did not retain the final pose');
+    if(minCoverage<.8)throw Error('Visible opacity dropped during handoff: '+minCoverage);
+    if(!originals.every(img=>img.isConnected&&/\/landing\/settled\/|\/scatter-v8\/static\.png$/.test(img.src)&&img.complete)
+      ||field.querySelector('.rank-win-clip'))throw Error('Landing did not keep the decoded final frame in the original sprite');
+    const snap=reels.reveal(allSymbols);
+    if(!field.classList.contains('reels-moving')||!reels.slam())throw Error('Quick stop could not stop active reels');
+    const impacts=[...field.querySelectorAll(':scope>.cell .rank-landing-clip')];
+    if(impacts.length!==15||field.classList.contains('reels-moving'))throw Error('Quick stop did not start all 15 impacts together');
+    reels.slam();
+    if(impacts.some(clip=>!clip.isConnected))throw Error('Repeated click restarted the impacts');
+    await snap;
+    if(field.querySelector('.rank-landing-clip'))throw Error('Quick stop clips did not finish');
+    return {symbols:recorded.size,beforeStop,afterStop,minCoverage,restored:true,simultaneousImpacts:impacts.length};
+  }
+  async function checkIdle(){
+    const board=Array.from({length:5},()=>['lantern','bull-skull','artifact']);
+    board[1][0]='scatter';
+    draw(board);
+    const sprites=cells.slice(0,4).map(cell=>cell.querySelector('.rank-sprite'));
+    const start=new AbortController();
+    const sequence=sprites.map(sprite=>playSymbolPhase(sprite,'idle',start.signal));
+    const clips=sprites.map(sprite=>sprite.querySelector('.rank-idle-clip'));
+    const webps=clips.slice(0,3), scatter=clips[3];
+    await Promise.all(webps.map(clip=>clip.decode()));
+    await Promise.all(webps.map(checkEndpoints));
+    const wrap=new Promise(resolve=>{
+      let previous=0;
+      function frame(_,metadata){
+        if(metadata.mediaTime<previous){resolve();return;}
+        previous=metadata.mediaTime;
+        scatter.requestVideoFrameCallback(frame);
+      }
+      scatter.requestVideoFrameCallback(frame);
+    });
+    const maxWidth=Math.min(cells[0].clientWidth,cells[0].clientHeight);
+    if(Math.abs(sprites[0].getBoundingClientRect().width-maxWidth)>1)throw Error('Premium sprite size not applied');
+    await Promise.all([wrap,new Promise(resolve=>setTimeout(resolve,5800))]);
+    if(clips.some(clip=>!clip.isConnected||Number(getComputedStyle(clip).opacity)!==1))throw Error('Idle did not survive the loop');
+    start.abort();
+    await Promise.all(sequence);
+    if(sprites.some(sprite=>sprite.querySelector('.rank-idle-clip')))throw Error('Idle persisted after spin cancellation');
+    return {clips:clips.length,scatterLoop:true,retainedPastLoop:true,removedOnAbort:true};
+  }
+  async function checkGameplayFx(){
+    const video=name=>new URL(`../assets/symbols/scatter-v8/${name}.webm`,location.href).href;
+    const phases=['drop','idle','impact'].map(video);
+    // Real decoders with fixture media. The archive's art can be installed independently.
+    const fx=createGameplayFx(field,{edges:phases,anticipation:phases,scatter:phases,
+      pool:phases,contact:[video('impact')],impact:[video('impact')]});
+    const raw=[['a','scatter','q'],['scatter','q','q'],['q','q','q'],['a','q','a'],['a','q','scatter']];
+    draw(raw);
+    const spin=fx.spin();
+    const edges=field.querySelector('.gameplay-fx-edges');
+    const until=async check=>{
+      const deadline=performance.now()+2500;
+      while(!check()){
+        if(performance.now()>deadline)throw Error('FX phase did not present');
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    await until(()=>edges.querySelector('video[loop]')?.style.opacity==='1');
+    spin.land(raw,0);spin.land(raw,1);
+    const columns=[...field.querySelectorAll('.gameplay-fx-anticipation')];
+    if(columns.length!==3||columns[0].offsetLeft!==Math.round(field.clientWidth*.4))throw Error('Anticipation placement');
+    spin.stop();
+    await until(()=>!edges.isConnected);
+    const end=fx.scatter(raw,cells,3);
+    const scatter=[...field.querySelectorAll('.gameplay-fx-scatter')];
+    if(scatter.length!==3||scatter[0].offsetTop!==Math.round(field.clientHeight/3))throw Error('Scatter placement');
+    end();
+    fx.clear();
+    if(field.querySelector('.gameplay-fx'))throw Error('Effects remained attached after cancellation');
+    return {fixtureMedia:true,edgeLoop:true,anticipationColumns:columns.length,scatterCells:scatter.length};
+  }
+  window.rankCheck=check().then(async ranks=>({ranks,landing:await checkLanding(),premium:await checkPremium(),idle:await checkIdle(),scene:await checkScene(),gameplayFx:await checkGameplayFx()}));
+</script>
+
